@@ -1,65 +1,67 @@
-# IVI Whitelist Manager · 联网名单管理
+> **한국어 번역본** (원본 문서: [README.zh.md](README.zh.md))
 
-在车机 Android 上管理应用联网名单，配合 IVI Linux 后端保存并应用 B2C / B2B 配置。
+# IVI Whitelist Manager · 네트워크 허용 목록 관리
+
+차량용 Android에서 앱 네트워크 허용 목록을 관리하고, IVI Linux 백엔드와 연동하여 B2C / B2B 구성을 저장 및 적용합니다.
 
 Manage application network allowlists on an Android head unit, with an IVI Linux backend that saves and applies B2C / B2B settings.
 
-[中文](#中文) · [English](#english) · [工作原理](#工作原理) · [Architecture](#architecture)
+[한국어](#한국어) · [English](#english) · [동작 원리](#동작-원리) · [Architecture](#architecture)
 
-## 界面示例 / App preview
+## 화면 예시 / App preview
 
-![联网名单管理车机界面示例 / IVI Whitelist Manager on a head unit](docs/images/app-example.jpg)
+![네트워크 허용 목록 관리 헤드유닛 화면 예시 / IVI Whitelist Manager on a head unit](docs/images/app-example.jpg)
 
-## 中文
+## 한국어
 
-### 功能
+### 기능
 
-- 读取当前 Android 用户已安装应用的名称、图标和包名。
-- 按应用名称或包名搜索，筛选全部应用、已加入和待保存项，切换系统应用显示。
-- 为额外名单中的应用选择 B2C 或 B2B，批量“保存并应用”。
-- 保留系统原名单和管理端自身，防止在界面中误删。
-- 查看连接状态、保存修订、IVI 应用修订和 Android 取表计数。
-- 普通刷新保留未保存的选择，并发修改冲突时提示重载；长按“刷新”可请求重新应用。
-- 通过管理 APP 自身测试 HTTP / HTTPS 网站连通性，支持自定义测试网址。
+- 현재 Android 사용자에게 설치된 앱의 이름, 아이콘 및 패키지명을 읽습니다.
+- 앱 이름 또는 패키지명으로 검색하고, 전체 앱·추가된 앱·저장 대기 항목을 필터링하며, 시스템 앱 표시 여부를 전환합니다.
+- 추가 목록의 앱에 대해 B2C 또는 B2B를 선택하고 일괄 "저장 및 적용(保存并应用)"을 수행합니다.
+- 화면에서 실수로 삭제되지 않도록 시스템 기본 목록과 관리 앱 자체를 보존합니다.
+- 연결 상태, 저장된 리비전, IVI 적용 리비전 및 Android 목록 조회 카운터를 확인합니다.
+- 일반 새로고침은 저장되지 않은 선택을 유지하며, 동시 수정 충돌 시 다시 불러오기(重载)를 안내합니다. "새로고침(刷新)"을 길게 누르면 재적용을 요청할 수 있습니다.
+- 관리 앱 자체를 통해 HTTP / HTTPS 웹사이트 연결성을 테스트하며 사용자 지정 테스트 URL을 지원합니다.
 
-### 工作原理
+### 동작 원리
 
-以下图示对应 Android APK **1.1.0** 与 IVI 后端 **2026-11-12-v7-android-control**。箭头表示请求、响应或逻辑调用，不一定代表独立的 TCP 连接。图示描述通信与软件流程，实际运行状态通过 `status` 和 Android 侧验证确认。
+아래 다이어그램은 Android APK **1.1.0** 및 IVI 백엔드 **2026-11-12-v7-android-control**에 해당합니다. 화살표는 요청, 응답 또는 논리적 호출을 나타내며 반드시 독립된 TCP 연결을 의미하지는 않습니다. 다이어그램은 통신 및 소프트웨어 흐름을 설명하며, 실제 런타임 상태는 `status`와 Android 측 검증으로 확인해야 합니다.
 
-图中的 `::99`、`::108` 分别简写 Android 地址 `fd53:7cb8:383:3::99` 和 IVI 地址 `fd53:7cb8:383:3::108`；`::1` 指 IVI 的 IPv6 回环地址。网关 UID `944` 为配套固件中的观测值，程序运行时通过服务 / 进程信息核对。
+다이어그램의 `::99`, `::108`은 각각 Android 주소 `fd53:7cb8:383:3::99`와 IVI 주소 `fd53:7cb8:383:3::108`의 약칭이며, `::1`은 IVI의 IPv6 루프백 주소입니다. 게이트웨이 UID `944`는 페어링된 펌웨어에서 관찰된 값이며, 프로그램은 실행 시 서비스/프로세스 정보를 통해 확인합니다.
 
-#### 1. 总体关系
+#### 1. 전체 구조
 
 ```mermaid
 flowchart TB
-    subgraph EDIT["名单编辑与持久化"]
-        APK["Android 管理 APK<br/>读取已安装应用并勾选包名/APN"]
-        NAT["IVI 精确转发<br/>Android 源端口 24000–24007<br/>目标 50007 → 23003"]
-        API["IVI 普通 HTTP API<br/>GET state / PUT packages / POST apply"]
-        SETTINGS["持久化 settings.json<br/>/lge/app_rw/ivi-package-overlay-managed/data"]
-        MANAGER["后台管理器<br/>检测配置修订与应用请求"]
+    subgraph EDIT["목록 편집 및 영구 저장"]
+        APK["Android 관리 APK<br/>설치된 앱 조회 및 패키지/APN 선택"]
+        NAT["IVI 정밀 포워딩<br/>Android 출발지 포트 24000–24007<br/>대상 50007 → 23003"]
+        API["IVI 일반 HTTP API<br/>GET state / PUT packages / POST apply"]
+        SETTINGS["영구 저장 settings.json<br/>/lge/app_rw/ivi-package-overlay-managed/data"]
+        MANAGER["백그라운드 관리자<br/>설정 리비전 및 적용 요청 감지"]
         APK --> NAT --> API --> SETTINGS --> MANAGER
     end
-    subgraph SYNC["系统读取名单"]
+    subgraph SYNC["시스템 목록 읽기"]
         RPS["Android RsiProxyService<br/>system UID 1000"]
-        GW["原 rsi-gateway<br/>Android 接入口 50005"]
-        OVERLAY["名单响应合并层<br/>监听 ::1:23002"]
-        ACCOUNT["原 account<br/>后端 ::108:30002<br/>appPackages 原始资源"]
-        RPS -->|先计数、再取全表| GW
-        GW -->|UID 944 到 ::108:30002<br/>精确 DNAT 至 ::1:23002| OVERLAY
-        OVERLAY -->|读取原始资源| ACCOUNT
-        ACCOUNT -->|原表| OVERLAY
-        OVERLAY -->|原表 + 缺失的额外项<br/>计数和完整响应一致| GW
-        GW -->|RSI 返回| RPS
-        MANAGER -->|构建并激活新代| OVERLAY
+        GW["기존 rsi-gateway<br/>Android 진입점 50005"]
+        OVERLAY["목록 응답 병합 계층<br/>수신 대기 ::1:23002"]
+        ACCOUNT["기존 account<br/>백엔드 ::108:30002<br/>appPackages 원본 리소스"]
+        RPS -->|먼저 개수 조회 후 전체 목록 조회| GW
+        GW -->|UID 944가 ::108:30002로<br/>::1:23002에 정밀 DNAT| OVERLAY
+        OVERLAY -->|원본 리소스 읽기| ACCOUNT
+        ACCOUNT -->|원본 목록| OVERLAY
+        OVERLAY -->|원본 목록 + 누락된 추가 항목<br/>개수와 전체 응답 일치| GW
+        GW -->|RSI 반환| RPS
+        MANAGER -->|새 세대 빌드 및 활성화| OVERLAY
     end
-    subgraph APPLY["Android 系统落地"]
-        PM["PackageManager<br/>包名 → 当前 UID"]
-        NETD["NetworkManagementService → netd<br/>该 UID 到 IVI 50005–50007 的 IPv6 许可"]
-        AMS["WHITE_LIST_CHANGED → AMS → ActivityThread<br/>每进程 B2B / B2C 属性"]
-        APP["目标应用的网络栈"]
-        PROXY["现用 IVI 业务代理<br/>B2B 50006 / B2C 50007"]
-        WEB["目标网站 / 业务服务器"]
+    subgraph APPLY["Android 시스템 반영"]
+        PM["PackageManager<br/>패키지명 → 현재 UID"]
+        NETD["NetworkManagementService → netd<br/>해당 UID의 IVI 50005–50007 IPv6 허용"]
+        AMS["WHITE_LIST_CHANGED → AMS → ActivityThread<br/>프로세스별 B2B / B2C 속성"]
+        APP["대상 앱의 네트워크 스택"]
+        PROXY["현재 IVI 비즈니스 프록시<br/>B2B 50006 / B2C 50007"]
+        WEB["대상 웹사이트 / 비즈니스 서버"]
         RPS --> PM
         PM --> NETD
         PM --> AMS
@@ -69,126 +71,126 @@ flowchart TB
     end
 ```
 
-管理 APK 以普通应用 UID 读取已安装应用信息并编辑额外名单；固件原有 `RsiProxyService` 负责消费名单、解析包名对应 UID，并配置系统网络许可和应用进程的 B2B / B2C 属性。
+관리 APK는 일반 앱 UID로 실행되어 설치된 앱 정보를 읽고 추가 목록을 편집합니다. 펌웨어 기존 `RsiProxyService`가 목록을 소비하여 패키지명에 해당하는 UID를 해석하고 시스템 네트워크 허용 및 앱 프로세스의 B2B / B2C 속성을 설정합니다.
 
-#### 2. 名单保存与修订校验
+#### 2. 목록 저장 및 리비전 검증
 
 ```mermaid
 sequenceDiagram
-    participant UI as Android 管理 APK
-    participant NAT as IVI 精确转发规则
+    participant UI as Android 관리 APK
+    participant NAT as IVI 정밀 포워딩 규칙
     participant API as IVI HTTP API :23003
     participant CFG as data/settings.json
-    participant M as 后台管理器
-    UI->>NAT: TCP 源端口 24000–24007 → IVI :50007
-    NAT->>API: DNAT 到 ::108:23003
+    participant M as 백그라운드 관리자
+    UI->>NAT: TCP 출발지 포트 24000–24007 → IVI :50007
+    NAT->>API: ::108:23003으로 DNAT
     UI->>API: GET /api/v1/state
-    API-->>UI: 当前名单、desiredRevision、应用状态
-    UI->>API: PUT /api/v1/packages（expectedRevision + packages）
-    API->>API: 校验真实来源地址/端口、包名、APN、修订号
-    alt 修订号冲突
-        API-->>UI: HTTP 409，要求重载
-    else 修订号一致且名单有变化
-        API->>CFG: 保存旧设置副本，写入新名单
-        API->>M: 请求应用、唤醒管理器
-        API-->>UI: HTTP 202 + 新 desiredRevision
+    API-->>UI: 현재 목록, desiredRevision, 적용 상태
+    UI->>API: PUT /api/v1/packages (expectedRevision + packages)
+    API->>API: 실제 출발지 주소/포트, 패키지명, APN, 리비전 번호 검증
+    alt 리비전 충돌
+        API-->>UI: HTTP 409, 다시 불러오기 필요
+    else 리비전 일치 및 목록 변경됨
+        API->>CFG: 이전 설정 사본 저장, 새 목록 기록
+        API->>M: 적용 요청, 관리자 깨우기
+        API-->>UI: HTTP 202 + 새 desiredRevision
     end
-    UI->>API: GET /api/v1/state（后续轮询）
-    API-->>UI: appliedRevision / 运行状态 / 取表计数
+    UI->>API: GET /api/v1/state (후속 폴링)
+    API-->>UI: appliedRevision / 실행 상태 / 목록 조회 카운터
 ```
 
-管理接口仅提供 `GET /api/v1/state`、`PUT /api/v1/packages` 和 `POST /api/v1/apply`。保存时携带 `expectedRevision`，修订冲突返回 HTTP 409；保存成功后的期望修订与系统实际生效是不同阶段。管理 APK 自身保留在 B2C 名单，原系统名单在响应合并时保留。
+관리 인터페이스는 `GET /api/v1/state`, `PUT /api/v1/packages`, `POST /api/v1/apply`만 제공합니다. 저장 시 `expectedRevision`을 포함하며 리비전 충돌 시 HTTP 409를 반환합니다. 저장 성공 후의 기대 리비전과 시스템에 실제로 반영되는 것은 서로 다른 단계입니다. 관리 APK 자신은 B2C 목록에 유지되며, 기존 시스템 목록은 응답 병합 시 보존됩니다.
 
-#### 3. 名单合并与系统取表
+#### 3. 목록 병합 및 시스템 목록 조회
 
 ```mermaid
 sequenceDiagram
-    participant M as 管理器（root）
+    participant M as 관리자(root)
     participant A as account :30002
-    participant O as 合并层 ::1:23002
+    participant O as 병합 계층 ::1:23002
     participant G as rsi-gateway
     participant R as Android RsiProxyService
-    M->>A: 读取账户上下文、count、分页名单
-    M->>A: 复核 count，重复完整读取，复核账户上下文
-    M->>M: 原表 + 配置额外项 → 一致快照
-    M->>O: 启动工作进程、验证 READY
-    M->>G: 安装精确路由后，请求刷新（配置允许时重启网关）
-    R->>G: 经 :50005 请求 appPackages count
-    G->>O: 目标 :30002 的网关连接被精确转发
-    O-->>R: 合并计数 N + K（经网关返回）
-    R->>G: 请求完整名单，limit = N + K
-    G->>O: 精确转发
-    O-->>R: 同一快照完整名单（经网关返回）
+    M->>A: 계정 컨텍스트, count, 페이지별 목록 읽기
+    M->>A: count 재확인, 전체 읽기 반복, 계정 컨텍스트 재확인
+    M->>M: 원본 표 + 설정 추가 항목 → 일관된 스냅샷
+    M->>O: 워커 프로세스 시작, READY 검증
+    M->>G: 정밀 라우팅 설치 후 새로고침 요청(설정이 허용하면 게이트웨이 재시작)
+    R->>G: :50005를 통해 appPackages count 요청
+    G->>O: 대상 :30002로의 게이트웨이 연결을 정밀 포워딩
+    O-->>R: 병합된 개수 N + K(게이트웨이 경유 반환)
+    R->>G: 전체 목록 요청, limit = N + K
+    G->>O: 정밀 포워딩
+    O-->>R: 동일 스냅샷의 전체 목록(게이트웨이 경유 반환)
 ```
 
-原始名单来自 account 的 `/colorservicemanagement/appPackages/` 资源。管理器核对账户上下文、分页前后计数及两次完整读取的内容摘要后，构建一致快照。原表 N 项加上实际缺失的 K 项，合并总数为 N + K；已有项不重复加入，APN 冲突阻止应用，失败后保留设置并定期重试。
+원본 목록은 account의 `/colorservicemanagement/appPackages/` 리소스에서 가져옵니다. 관리자는 계정 컨텍스트, 페이징 전후 개수 및 두 번의 전체 읽기 콘텐츠 다이제스트를 확인한 뒤 일관된 스냅샷을 구성합니다. 원본 표 N개 항목에 실제 누락된 K개 항목을 더해 병합 총수는 N + K가 되며, 기존 항목은 중복 추가되지 않고 APN 충돌 시 적용을 차단하며 실패 시 설정을 유지하고 주기적으로 재시도합니다.
 
-数据转发位于 IVI IPv6 `nat OUTPUT`，仅匹配网关 UID、目标 `::108` 和 TCP `30002`，DNAT 至 `[::1]:23002`。管理器和合并工作进程使用其他 UID 读取源表，避免转发回自身。合并层仅重写精确匹配的名单计数 / 完整请求；其他请求透传，原 `rsi-gateway` 与 `account` 二进制保持原样。
+데이터 포워딩은 IVI IPv6 `nat OUTPUT`에 위치하며 게이트웨이 UID, 대상 `::108`, TCP `30002`에만 일치하여 `[::1]:23002`로 DNAT합니다. 관리자와 병합 워커 프로세스는 자기 자신에게 다시 포워딩되는 것을 피하기 위해 다른 UID로 원본 표를 읽습니다. 병합 계층은 정확히 일치하는 목록 개수 / 전체 요청만 재작성하며, 다른 요청은 통과시키고 기존 `rsi-gateway`와 `account` 바이너리는 그대로 유지됩니다.
 
-#### 4. 持久化与开机恢复
+#### 4. 영구화 및 부팅 복구
 
 ```mermaid
 flowchart LR
-    HOOK["固件现有启动链<br/>/lge/app_rw/ssh/boot-hook.sh --serve<br/>root sshd-persistent.service"]
-    BOOT["自有启动块后台调用<br/>ivi-package-overlay boot"]
-    UNIT["校验安装记录与程序<br/>重建 /run/systemd/system/<br/>ivi-package-overlay-managed.service"]
-    M["启动管理器<br/>读取 app_rw 设置"]
-    DATA["重建数据工作进程和精确规则"]
-    CONTROL["启动 HTTP 控制接口和控制规则"]
+    HOOK["펌웨어 기존 부팅 체인<br/>/lge/app_rw/ssh/boot-hook.sh --serve<br/>root sshd-persistent.service"]
+    BOOT["자체 부팅 블록 백그라운드 호출<br/>ivi-package-overlay boot"]
+    UNIT["설치 기록 및 바이너리 검증<br/>/run/systemd/system/<br/>ivi-package-overlay-managed.service 재구성"]
+    M["관리자 시작<br/>app_rw 설정 읽기"]
+    DATA["데이터 워커 프로세스와 정밀 규칙 재구성"]
+    CONTROL["HTTP 제어 인터페이스 및 제어 규칙 시작"]
     HOOK --> BOOT --> UNIT --> M
     M --> DATA
     M --> CONTROL
 ```
 
-固定安装程序位于 `/lge/app_rw/ivi-package-overlay-managed/ivi-package-overlay-linux-arm64`。持久化目录中的 `settings.json` 保存名单与期望配置，`install.json` 保存安装身份与校验信息，`generations/` 保存分代快照及事务记录；`/run/systemd/system/ivi-package-overlay-managed.service` 是每次开机由持久化入口恢复的临时单元。
+고정 설치 프로그램은 `/lge/app_rw/ivi-package-overlay-managed/ivi-package-overlay-linux-arm64`에 위치합니다. 영구 디렉터리의 `settings.json`은 목록과 기대 설정을, `install.json`은 설치 신원과 검증 정보를, `generations/`는 세대별 스냅샷 및 트랜잭션 기록을 저장하며, `/run/systemd/system/ivi-package-overlay-managed.service`는 매 부팅 시 영구 진입점에 의해 복원되는 임시 유닛입니다.
 
-`autostartConfigured` / `bootEnabled` 表示启动入口已配置；实际重启恢复仍需在目标设备验证。
+`autostartConfigured` / `bootEnabled`는 부팅 진입점이 구성되었음을 나타내며, 실제 재부팅 복구는 대상 기기에서 검증해야 합니다.
 
-#### 5. 端口与生效边界
+#### 5. 포트 및 적용 경계
 
-| 端口 / 范围 | 位置 | 用途 |
+| 포트 / 범위 | 위치 | 용도 |
 | --- | --- | --- |
-| TCP `50005` | IVI `::108` | 原 RSI 网关入口，供 Android 系统读取名单及账户资源 |
-| TCP `30002` | IVI `::108` | account 原始资源后端，Android 不直接通过此端口取表 |
-| TCP `23002` | IVI `::1` | 名单合并层，接收网关精确转发的后端流量 |
-| TCP `50006` | IVI `::108` | 现用 B2B 业务代理 |
-| TCP `50007` | IVI `::108` | 现用 B2C 业务代理；指定来源及源端口的管理连接转至 `23003` |
-| TCP `24000–24007` | Android 源端口 | 管理 APK 控制连接使用的源端口池 |
-| TCP `23003` | IVI `::108` | 普通 HTTP 控制 API |
+| TCP `50005` | IVI `::108` | 기존 RSI 게이트웨이 진입점, Android 시스템의 목록 및 계정 리소스 조회용 |
+| TCP `30002` | IVI `::108` | account 원본 리소스 백엔드, Android가 이 포트로 직접 목록을 가져오지는 않음 |
+| TCP `23002` | IVI `::1` | 목록 병합 계층, 게이트웨이가 정밀 포워딩한 백엔드 트래픽 수신 |
+| TCP `50006` | IVI `::108` | 현재 B2B 비즈니스 프록시 |
+| TCP `50007` | IVI `::108` | 현재 B2C 비즈니스 프록시; 지정된 출발지 및 출발지 포트의 관리 연결은 `23003`으로 전달 |
+| TCP `24000–24007` | Android 출발지 포트 | 관리 APK 제어 연결에 사용하는 출발지 포트 풀 |
+| TCP `23003` | IVI `::108` | 일반 HTTP 제어 API |
 
-控制转发通过 `nat PREROUTING` 将匹配来源的 `50007` 请求转至 `23003`，配套 `filter INPUT` / `filter OUTPUT` 规则允许请求及回复；安装与清理按精确元组和自有记录处理。
+제어 포워딩은 `nat PREROUTING`을 통해 일치하는 출발지의 `50007` 요청을 `23003`으로 전달하고, 짝을 이루는 `filter INPUT` / `filter OUTPUT` 규칙이 요청과 응답을 허용합니다. 설치 및 정리는 정확한 튜플과 자체 기록을 기준으로 처리됩니다.
 
-Android 落地包含两条链：`NetworkManagementService → netd` 配置 UID 到 IVI `50005–50007` 的 IPv6 许可；`WHITE_LIST_CHANGED → AMS → ActivityThread` 更新进程的 B2B / B2C 属性，供定制 Java `DefaultProxySelector` 选择业务代理。native 网络栈仍需自身支持代理，目标站点策略、DNS 和外网路由由对应组件决定。
+Android 반영은 두 체인을 포함합니다: `NetworkManagementService → netd`가 해당 UID의 IVI `50005–50007` IPv6 접근을 허용하고, `WHITE_LIST_CHANGED → AMS → ActivityThread`가 프로세스의 B2B / B2C 속성을 갱신하여 커스텀 Java `DefaultProxySelector`가 비즈니스 프록시를 선택할 수 있게 합니다. native 네트워크 스택은 여전히 자체적인 프록시 지원이 필요하며, 대상 사이트 정책·DNS 및 외부 라우팅은 해당 구성 요소가 결정합니다.
 
-保存成功、工作进程 `READY`、网关收到计数 / 完整响应和目标应用实际联网分别对应不同阶段。名单任务与控制任务独立运行，取表失败不能直接解释控制任务停止；从额外名单移除条目也不等于立即撤销 Android 既有 UID 许可。
+저장 성공, 워커 프로세스 `READY`, 게이트웨이의 개수/전체 응답 수신, 대상 앱의 실제 통신은 각각 별개의 단계입니다. 목록 작업과 제어 작업은 독립적으로 실행되므로 목록 조회 실패만으로 제어 작업 중단을 설명할 수 없으며, 추가 목록에서 항목을 제거하더라도 기존 Android UID 허용이 즉시 철회되지는 않습니다.
 
-### 环境要求
+### 환경 요구 사항
 
-| 环境 | 要求 |
+| 환경 | 요구 사항 |
 | --- | --- |
-| IVI Linux | ARM64 / AArch64；具备 root shell，以及配套固件中的 RSI、account、服务与 IPv6 网络规则环境 |
-| 持久化与自启 | `/lge/app_rw` 可写，已有固件调用的 `/lge/app_rw/ssh/boot-hook.sh` root 启动链 |
-| 车机 Android | Android 5.0 / API 21 及以上；APK 的 targetSdk 为 28；以普通应用 UID 运行，无需 Android root |
-| 内部网络 | Android 与 IVI Linux 之间具备配套内部 IPv6 通道，默认 IVI 地址为 `fd53:7cb8:383:3::108` |
-| 安装工具 | 使用现有 SSH / 文件传输通道部署后端；电脑安装 Android Platform Tools，能够通过 ADB 访问车机 Android |
+| IVI Linux | ARM64 / AArch64; root shell 및 페어링된 펌웨어의 RSI, account, 서비스 및 IPv6 방화벽 규칙 환경 필요 |
+| 영구화 및 자동 시작 | `/lge/app_rw` 쓰기 가능, 펌웨어에서 호출하는 기존 `/lge/app_rw/ssh/boot-hook.sh` root 부팅 체인 존재 |
+| 차량용 Android | Android 5.0 / API 21 이상; APK의 targetSdk는 28; 일반 앱 UID로 실행되며 Android root 불필요 |
+| 내부 네트워크 | Android와 IVI Linux 간 페어링된 내부 IPv6 경로 존재, 기본 IVI 주소는 `fd53:7cb8:383:3::108` |
+| 설치 도구 | 기존 SSH / 파일 전송 채널로 백엔드 배포; PC에 Android Platform Tools를 설치해 ADB로 차량 Android에 접근 가능해야 함 |
 
-本发布包适用于上述车机环境。其他固件的路径、服务或网络布局可能不同，需要先核对兼容性。
+본 릴리스 패키지는 위 차량용 환경에 적합합니다. 다른 펌웨어는 경로, 서비스 또는 네트워크 레이아웃이 다를 수 있으므로 먼저 호환성을 확인해야 합니다.
 
-### 部署
+### 배포
 
-#### 1. 上传 Linux 后端
+#### 1. Linux 백엔드 업로드
 
-在 **IVI Linux root shell** 中创建发布目录：
+**IVI Linux root shell**에서 배포 디렉터리를 생성합니다:
 
 ```sh
 mkdir -p /lge/app_rw/ivi-whitelist-manager-release
 ```
 
-通过现有文件传输通道，将 `ivi-package-overlay-linux-arm64` 和 `rollback.sh` 上传到该目录。两个文件应放在同一目录，供回滚脚本定位后端。
+기존 파일 전송 채널을 통해 `ivi-package-overlay-linux-arm64`와 `rollback.sh`를 해당 디렉터리에 업로드합니다. 롤백 스크립트가 백엔드를 찾을 수 있도록 두 파일을 같은 디렉터리에 두어야 합니다.
 
-#### 2. 启用后端与管理接口
+#### 2. 백엔드 및 관리 인터페이스 활성화
 
-继续在 **IVI Linux root shell** 中执行：
+계속해서 **IVI Linux root shell**에서 실행합니다:
 
 ```sh
 cd /lge/app_rw/ivi-whitelist-manager-release
@@ -197,15 +199,15 @@ chmod 700 ivi-package-overlay-linux-arm64
 ./ivi-package-overlay-linux-arm64 status
 ```
 
-`start` 保留当前设置，并预先加入管理 APK 包名 `com.ivi.whitelist.manager`；`--autostart` 配置自启，`--control` 启用 Android 管理通道。
+`start`는 현재 설정을 유지하면서 관리 APK 패키지명 `com.ivi.whitelist.manager`를 미리 추가합니다. `--autostart`는 부팅 시 자동 시작을 구성하고, `--control`은 Android 관리 채널을 활성화합니다.
 
-检查状态中的 `runtime.state` 为 `RUNNING`、`control.state` 为 `READY`。这表示 Linux 运行时与控制接口已就绪；Android 取表和实际联网需在安装 APK 后继续确认。
+상태에서 `runtime.state`가 `RUNNING`, `control.state`가 `READY`인지 확인합니다. 이는 Linux 런타임과 제어 인터페이스가 준비되었음을 의미하며, Android 목록 조회 및 실제 통신은 APK 설치 후 계속 확인해야 합니다.
 
-托管数据与配置保存在 `/lge/app_rw/ivi-package-overlay-managed/data`。后端通过 `/lge/app_rw/ssh/boot-hook.sh` 的 root `--serve` 分支自启。
+관리 데이터와 설정은 `/lge/app_rw/ivi-package-overlay-managed/data`에 저장됩니다. 백엔드는 `/lge/app_rw/ssh/boot-hook.sh`의 root `--serve` 분기를 통해 자동 시작됩니다.
 
-#### 3. 安装 Android APP
+#### 3. Android 앱 설치
 
-在**电脑终端**中，进入 APK 所在目录，确认 ADB 连接的是车机 Android，再执行：
+**PC 터미널**에서 APK가 있는 디렉터리로 이동해 ADB가 차량용 Android에 연결되었는지 확인한 뒤 실행합니다:
 
 ```sh
 adb devices
@@ -213,101 +215,101 @@ adb install -r ivi-whitelist-manager-1.1.0.apk
 adb shell am start -n com.ivi.whitelist.manager/.MainActivity
 ```
 
-如同时连接多台 Android 设备，为每条 ADB 命令指定 `-s SERIAL`。`install -r` 用于安装或覆盖升级；升级现有 APP 时需保持签名兼容。
+여러 대의 Android 기기가 동시에 연결된 경우 각 ADB 명령에 `-s SERIAL`을 지정하세요. `install -r`은 설치 또는 덮어쓰기 업그레이드에 사용되며, 기존 앱을 업그레이드할 때는 서명 호환성을 유지해야 합니다.
 
-APP 默认连接 `fd53:7cb8:383:3::108`。地址不同时，打开“连接与测试设置”，填写对应的内部 IPv6 地址，不要填写 HTTP URL。
+앱은 기본적으로 `fd53:7cb8:383:3::108`에 연결합니다. 주소가 다를 경우 "연결 및 테스트 설정(连接与测试设置)"을 열어 HTTP URL이 아닌 해당 내부 IPv6 주소를 입력하세요.
 
-首次安装后的正常 `PACKAGE_ADDED` / RSI 刷新链负责管理端 UID 准入；将包名加入后端名单与 Android 完成 UID 准入是两个阶段。
+최초 설치 후 정상적인 `PACKAGE_ADDED` / RSI 새로고침 체인이 관리 앱의 UID 접근 허용을 처리합니다. 백엔드 목록에 패키지명을 추가하는 것과 Android가 UID 접근 허용을 완료하는 것은 별도의 단계입니다.
 
-#### 4. 确认部署结果
+#### 4. 배포 결과 확인
 
-1. APP 能读取车机状态与应用名单。
-2. 勾选一个额外应用、选择 B2C / B2B，点击“保存并应用”。
-3. 在同步详情中确认保存修订与 IVI 应用修订一致，观察 Android 取表计数。
-4. 使用“联网测试”确认管理 APP 的本次请求结果，再在目标应用中验证实际业务联网。
-5. 需要自启时，重启车机后再次检查 Linux 状态与 APP 连接。
+1. 앱이 차량 상태와 앱 목록을 읽을 수 있는지 확인합니다.
+2. 추가 앱 하나를 체크하고 B2C / B2B를 선택한 뒤 "저장 및 적용(保存并应用)"을 탭합니다.
+3. 동기화 세부 정보에서 저장 리비전과 IVI 적용 리전이 일치하는지 확인하고 Android 목록 조회 카운터를 관찰합니다.
+4. "네트워크 연결 테스트(联网测试)"로 관리 앱의 이번 요청 결과를 확인한 뒤 대상 앱에서 실제 비즈니스 통신을 검증합니다.
+5. 자동 시작이 필요한 경우 헤드유닛을 재부팅한 뒤 Linux 상태와 앱 연결을 다시 확인합니다.
 
-### 名单与配置
+### 목록 및 설정
 
-| 界面选项 | 后端值 |
+| 화면 옵션 | 백엔드 값 |
 | --- | --- |
 | B2C | `Business2Customer` |
 | B2B | `Business2Business` |
 
-名单按应用包名保存。系统原名单和管理端自身保持保留；普通刷新不会覆盖未保存的选择。若出现并发修改冲突，先记录本地修改，再使用“重载”读取车机最新名单后重新编辑。
+목록은 앱 패키지명 기준으로 저장됩니다. 시스템 기본 목록과 관리 앱 자체는 보존되며, 일반 새로고침은 저장되지 않은 선택을 덮어쓰지 않습니다. 동시 수정 충돌이 발생하면 먼저 로컬 변경 사항을 기록한 뒤 "다시 불러오기(重载)"로 차량의 최신 목록을 읽고 다시 편집하세요.
 
-从额外名单中移除应用，不代表 Android 已实时撤销既有 UID allow。实际撤销与断网结果需要在目标系统和应用中另外确认。
+추가 목록에서 앱을 제거한다고 해서 Android가 기존 UID allow를 즉시 철회했음을 의미하지는 않습니다. 실제 철회 및 네트워크 차단 결과는 대상 시스템과 앱에서 별도로 확인해야 합니다.
 
-日常增删名单可直接通过 APP 完成，无需手动编辑配置。[config.sample.json](config.sample.json) 展示底层配置格式，其中包含 `com.autonavi.amapauto` 的 B2C 示例条目；它不是当前运行配置的导出文件，默认部署无需导入。
+일상적인 목록 추가/삭제는 설정을 수동 편집할 필요 없이 앱을 통해 직접 수행할 수 있습니다. [config.sample.json](config.sample.json)은 하위 설정 형식을 보여주며 `com.autonavi.amapauto`의 B2C 예시 항목을 포함합니다. 이는 현재 실행 중인 설정의 내보내기 파일이 아니므로 기본 배포 시 가져올 필요가 없습니다.
 
-### 连接与联网测试
+### 연결 및 네트워크 연결 테스트
 
-| 通道 | 地址 / 端口 | 用途 |
+| 채널 | 주소 / 포트 | 용도 |
 | --- | --- | --- |
-| APP 管理连接 | Android 源端口 `24000–24007` → IVI `50007` | 普通 HTTP 管理请求，经专用规则转入控制 API |
-| Linux 控制 API | `23003` | 状态查询、名单保存、重新应用；校验真实 socket 来源地址与端口 |
-| APP 联网测试 | 普通源端口 → IVI B2C 代理 `50007` → 目标网站 | 验证管理 APP 自身的单次 HTTP / HTTPS 请求 |
+| 앱 관리 연결 | Android 출발지 포트 `24000–24007` → IVI `50007` | 일반 HTTP 관리 요청, 전용 규칙을 통해 제어 API로 전달 |
+| Linux 제어 API | `23003` | 상태 조회, 목록 저장, 재적용; 실제 소켓 출발지 주소 및 포트 검증 |
+| 앱 네트워크 테스트 | 일반 출발지 포트 → IVI B2C 프록시 `50007` → 대상 웹사이트 | 관리 앱 자체의 단일 HTTP / HTTPS 요청 검증 |
 
-管理通道仅为 Android 内部 IPv6 地址发来的专用源端口连接设置转发，保留原 HTTP 网关二进制和普通代理路径。控制通道使用普通 HTTP，没有 TLS、密码、配对或应用级身份认证；来源地址与端口检查不等同于应用身份认证。
+관리 채널은 Android 내부 IPv6 주소에서 오는 전용 출발지 포트 연결에 대해서만 포워딩을 설정하며, 기존 HTTP 게이트웨이 바이너리와 일반 프록시 경로는 유지합니다. 제어 채널은 일반 HTTP를 사용하므로 TLS, 비밀번호, 페어링 또는 앱 수준 인증이 없으며, 출발지 주소와 포트 검사는 앱 신원 인증과 동일하지 않습니다.
 
-“联网测试”默认访问 `https://www.example.com/`。在“连接与测试设置”中可保存域名或完整 HTTP / HTTPS 网址；裸域名自动补全为 HTTPS。
+"네트워크 연결 테스트(联网测试)"는 기본적으로 `https://www.example.com/`에 접속합니다. "연결 및 테스트 설정(连接与测试设置)"에 도메인이나 전체 HTTP / HTTPS URL을 저장할 수 있으며, 도메인만 입력하면 자동으로 HTTPS가 붙습니다.
 
-点击测试结果文字，可查看网址、HTTP 状态码、耗时、已读取字节及错误信息。测试不自动跟随重定向，最多读取 4096 字节；HTTP 4xx / 5xx 响应与传输失败分别显示。HTTPS 使用 Android 系统证书及主机名校验。
+테스트 결과 텍스트를 탭하면 URL, HTTP 상태 코드, 소요 시간, 읽은 바이트 수 및 오류 정보를 확인할 수 있습니다. 테스트는 리다이렉트를 자동 추적하지 않으며 최대 4096바이트까지 읽습니다. HTTP 4xx / 5xx 응답과 전송 실패는 구분하여 표시되며, HTTPS는 Android 시스템 인증서 및 호스트명 검증을 사용합니다.
 
-测试结果仅代表管理 APP 自身的本次 B2C 请求，不代表其他应用 UID 或 B2B 通道的联网结果，也不等同于名单控制接口可用。
+테스트 결과는 관리 앱 자체의 이번 B2C 요청만을 나타내며, 다른 앱 UID나 B2B 채널의 통신 결과를 대표하지 않고 목록 제어 인터페이스 사용 가능 여부를 의미하지도 않습니다.
 
-### 常见问题
+### 문제 해결
 
-| 现象 | 检查与处理 |
+| 증상 | 점검 및 조치 |
 | --- | --- |
-| APP 无法连接 | 在 Linux 执行 `status`，确认 `RUNNING` / `READY`，已通过 `--control` 启用管理接口，并核对 APP 中的内部 IPv6 地址 |
-| 首次安装后仍无法管理 | 核对正常安装触发的 `PACKAGE_ADDED` / RSI 刷新链，以及管理端 UID 准入情况 |
-| 提示专用端口暂忙 | 稍后重试；控制连接在 `24000–24007` 中轮换绑定源端口 |
-| 返回 HTTP 403 | 请求未通过预期的 Android 专用控制通道；检查来源地址、源端口和配套转发规则 |
-| 返回 HTTP 409 或提示名单变化 | 先记录未保存修改，再重载车机名单并重新编辑、保存 |
-| 已保存但尚未同步 | 查看保存修订、应用修订及错误详情；需要时长按“刷新”请求重新应用 |
-| 管理接口正常但联网测试失败 | 查看测试详情中的状态码、错误和目标网址，单独检查普通 B2C 代理与目标站点连通性 |
-| 移出名单后应用仍能联网 | 检查 Android 既有 UID allow 的撤销情况，不以名单移除作为实时断网证明 |
+| 앱 연결 불가 | Linux에서 `status`를 실행해 `RUNNING` / `READY` 여부와 `--control`로 관리 인터페이스가 활성화되었는지 확인하고, 앱 내 내부 IPv6 주소를 대조 |
+| 최초 설치 후 관리 불가 | 정상 설치로 트리거되는 `PACKAGE_ADDED` / RSI 새로고침 체인과 관리 앱 UID 허용 상태 확인 |
+| 전용 포트가 일시적으로 사용 중이라 표시 | 잠시 후 재시도; 제어 연결은 `24000–24007` 범위에서 출발지 포트를 순환 바인딩 |
+| HTTP 403 반환 | 요청이 예상된 Android 전용 제어 채널을 거치지 않았음; 출발지 주소, 출발지 포트 및 짝을 이루는 포워딩 규칙 확인 |
+| HTTP 409 또는 목록 변경 안내 반환 | 저장되지 않은 수정 사항을 먼저 기록한 뒤 차량 목록을 다시 불러오고 재편집·저장 |
+| 저장되었으나 동기화되지 않음 | 저장 리비전, 적용 리비전 및 오류 세부 정보 확인; 필요 시 "새로고침(刷新)"을 길게 눌러 재적용 요청 |
+| 관리 인터페이스는 정상이나 네트워크 테스트 실패 | 테스트 세부 정보의 상태 코드, 오류 및 대상 URL을 확인하고 일반 B2C 프록시와 대상 사이트 연결성을 별도 점검 |
+| 목록에서 제거한 후에도 앱이 통신 가능 | 기존 Android UID allow의 철회 여부를 확인하며 목록 제거만으로 즉시 차단되었다고 보지 말 것 |
 
-### 停用、卸载与回滚
+### 비활성화, 제거 및 롤백
 
-以下 Linux 命令均在 **IVI Linux root shell**、发布目录中执行。
+아래 Linux 명령은 모두 **IVI Linux root shell**의 배포 디렉터리에서 실행합니다.
 
-仅关闭管理接口及其控制规则：
+관리 인터페이스 및 제어 규칙만 끄기:
 
 ```sh
 ./ivi-package-overlay-linux-arm64 control-off
 ```
 
-卸载 Linux 托管后端：
+Linux 관리형 백엔드 제거:
 
 ```sh
 ./ivi-package-overlay-linux-arm64 uninstall
 ```
 
-也可以通过同目录回滚脚本执行回滚：
+동일 디렉터리의 롤백 스크립트로 롤백을 수행할 수도 있습니다:
 
 ```sh
 sh rollback.sh
 ```
 
-`uninstall` 与 `rollback.sh` 是两种清理入口，按需选择。卸载 / 回滚清理本工具创建的数据转发规则、控制规则和 SSH 启动块，保留当前设置与备份。
+`uninstall`과 `rollback.sh`는 두 가지 정리 진입점이므로 필요에 따라 선택하세요. 제거 / 롤백은 이 도구가 생성한 데이터 포워딩 규칙, 제어 규칙 및 SSH 시작 블록을 정리하며 현재 설정과 백업은 유지합니다.
 
-如需卸载 Android APP，在**电脑终端**执行：
+Android 앱을 제거하려면 **PC 터미널**에서 실행합니다:
 
 ```sh
 adb uninstall com.ivi.whitelist.manager
 ```
 
-仅卸载 APK 不会代替 Linux 后端的卸载；上述 Linux 清理也不会自动卸载 APK。
+APK만 제거하는 것은 Linux 백엔드 제거를 대신하지 않으며, 위 Linux 정리 역시 APK를 자동으로 제거하지 않습니다.
 
-### 发布说明与验证范围
+### 릴리스 노트 및 검증 범위
 
-本仓库分发预编译 APK、Linux 后端、配置示例与回滚脚本，不包含源码、构建工具链、签名私钥或联调脚本。APK 清单声明版本 `1.1.0`、versionCode `2`、minSdk `21`、targetSdk `28`；Linux 后端为静态链接的 ARM64 可执行文件。
+이 저장소는 사전 빌드된 APK, Linux 백엔드, 설정 예시 및 롤백 스크립트를 배포하며, 소스 코드·빌드 툴체인·서명 개인키 또는 연동 디버깅 스크립트는 포함하지 않습니다. APK 매니페스트는 버전 `1.1.0`, versionCode `2`, minSdk `21`, targetSdk `28`을 선언하며, Linux 백엔드는 정적 링크된 ARM64 실행 파일입니다.
 
-当前发布说明不代表已完成实车验收。Android 界面、真实车机自启、IPv6 转发、UID 准入及目标应用实际联网仍需在目标设备确认。包内没有额外的迁移或独立修复脚本。
+현재 릴리스 설명은 실차 인수 테스트 완료를 의미하지 않습니다. Android UI, 실제 차량 부팅 자동 시작, IPv6 포워딩, UID 허용 및 대상 앱의 실제 네트워크 통신은 대상 기기에서 직접 확인해야 합니다. 패키지 내에는 추가 마이그레이션이나 독립 복구 스크립트가 없습니다.
 
-APP 内声明：免费应用，仅用于技术研究，禁止商用。
+앱 내 고지: 무료 앱이며 기술 연구 용도로만 사용하고 상업적 이용은 금지됩니다.
 
 ## English
 
